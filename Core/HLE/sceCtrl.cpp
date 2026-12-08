@@ -128,6 +128,19 @@ static void __CtrlUpdateLatch()
 
 	u32 buttons = ctrlCurrent.buttons | ctrlUnsampledPresses;
 	ctrlUnsampledPresses = 0;
+
+	// Map CTRL_STICK_RIGHT to face buttons for Call of Duty
+	const int rightStickDeadzone = 40;
+	const int rx = (int)ctrlCurrent.analog[CTRL_STICK_RIGHT][CTRL_ANALOG_X] - CTRL_ANALOG_CENTER;
+	const int ry = (int)ctrlCurrent.analog[CTRL_STICK_RIGHT][CTRL_ANALOG_Y] - CTRL_ANALOG_CENTER;
+	if (ry < -rightStickDeadzone)
+		buttons |= CTRL_TRIANGLE;
+	else if (ry > rightStickDeadzone)
+		buttons |= CTRL_CROSS;
+	if (rx < -rightStickDeadzone)
+		buttons |= CTRL_SQUARE;
+	else if (rx > rightStickDeadzone)
+		buttons |= CTRL_CIRCLE;
 	if (emuRapidFire && emuRapidFireToggle)
 		buttons &= CTRL_EMU_RAPIDFIRE_MASK;
 
