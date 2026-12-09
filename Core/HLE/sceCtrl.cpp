@@ -129,18 +129,43 @@ static void __CtrlUpdateLatch()
 	u32 buttons = ctrlCurrent.buttons | ctrlUnsampledPresses;
 	ctrlUnsampledPresses = 0;
 
-	// Map CTRL_STICK_RIGHT to face buttons for Call of Duty
-	const int rightStickDeadzone = 40;
+	// Smooth proportional mapping from CTRL_STICK_RIGHT to face buttons
+	static float rightAccumX = 0.0f;
+	static float rightAccumY = 0.0f;
+	const int rightStickDeadzone = 12;
 	const int rx = (int)ctrlCurrent.analog[CTRL_STICK_RIGHT][CTRL_ANALOG_X] - CTRL_ANALOG_CENTER;
 	const int ry = (int)ctrlCurrent.analog[CTRL_STICK_RIGHT][CTRL_ANALOG_Y] - CTRL_ANALOG_CENTER;
-	if (ry < -rightStickDeadzone)
-		buttons |= CTRL_TRIANGLE;
-	else if (ry > rightStickDeadzone)
-		buttons |= CTRL_CROSS;
-	if (rx < -rightStickDeadzone)
-		buttons |= CTRL_SQUARE;
-	else if (rx > rightStickDeadzone)
-		buttons |= CTRL_CIRCLE;
+
+	auto calcDuty = [&](int val) -> float {
+		int mag = std::abs(val) - rightStickDeadzone;
+		if (mag <= 0)
+			return 0.0f;
+		float norm = std::min(1.0f, (float)mag / (127.0f - (float)rightStickDeadzone));
+		return 0.25f * norm + 0.75f * norm * norm;
+	};
+
+	float dutyX = calcDuty(rx);
+	float dutyY = calcDuty(ry);
+
+	if (dutyX > 0.0f) {
+		rightAccumX += dutyX;
+		if (rightAccumX >= 1.0f) {
+			rightAccumX -= 1.0f;
+			buttons |= (rx < 0) ? CTRL_SQUARE : CTRL_CIRCLE;
+		}
+	} else {
+		rightAccumX = 0.0f;
+	}
+
+	if (dutyY > 0.0f) {
+		rightAccumY += dutyY;
+		if (rightAccumY >= 1.0f) {
+			rightAccumY -= 1.0f;
+			buttons |= (ry < 0) ? CTRL_TRIANGLE : CTRL_CROSS;
+		}
+	} else {
+		rightAccumY = 0.0f;
+	}
 	if (emuRapidFire && emuRapidFireToggle)
 		buttons &= CTRL_EMU_RAPIDFIRE_MASK;
 
